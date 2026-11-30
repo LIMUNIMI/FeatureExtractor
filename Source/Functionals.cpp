@@ -43,14 +43,15 @@ std::vector<float> Median::getResult() {
 
     for (int i = 0; i < n; ++i) {
         auto& v = samples[i];
-        int n = static_cast<int>(v.size() / 2);
-        std::nth_element(v.begin(), v.begin() + n, v.end());
-        float medianVal = v[n];
+        int mid = static_cast<int>(v.size() / 2);
+        std::nth_element(v.begin(), v.begin() + mid, v.end());
+        float medianVal = v[mid];
 
-        if (v.size() % 2 == 0 && n > 0) { // mediana su size pari (media tra valori centrali)
-            float low = *std::max_element(v.begin(), v.begin() + n);
+        if (v.size() % 2 == 0 && mid > 0) { // mediana su size pari (media tra valori centrali)
+            float low = *std::max_element(v.begin(), v.begin() + mid);
             medianVal = (low + medianVal) / 2.f;
         }
+
         res.push_back(medianVal);
     }
     return res;
