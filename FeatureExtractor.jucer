@@ -27,6 +27,10 @@
               file="Source/MainComponent.cpp"/>
       </GROUP>
       <GROUP id="{02B46F79-98E0-4532-B5D3-B85AB15FE690}" name="DSP">
+        <GROUP id="{8B03EF58-0E7F-C14F-8914-A6F32A10EEE2}" name="Descriptors">
+          <FILE id="RTUVjC" name="ParameterDescriptor.h" compile="0" resource="0"
+                file="Source/ParameterDescriptor.h"/>
+        </GROUP>
         <GROUP id="{433C89A3-3B64-E2D4-2802-4599A5E53EDB}" name="Sinks">
           <FILE id="aWLKwI" name="BatchSink.h" compile="0" resource="0" file="Source/BatchSink.h"/>
           <FILE id="GWFu3y" name="CsvAggregateSink.cpp" compile="1" resource="0"
