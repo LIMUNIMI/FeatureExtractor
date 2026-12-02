@@ -30,6 +30,9 @@
         <GROUP id="{8B03EF58-0E7F-C14F-8914-A6F32A10EEE2}" name="Descriptors">
           <FILE id="RTUVjC" name="ParameterDescriptor.h" compile="0" resource="0"
                 file="Source/ParameterDescriptor.h"/>
+          <FILE id="yyRVnL" name="SettingsBase.cpp" compile="1" resource="0"
+                file="Source/SettingsBase.cpp"/>
+          <FILE id="oSYupQ" name="SettingsBase.h" compile="0" resource="0" file="Source/SettingsBase.h"/>
         </GROUP>
         <GROUP id="{433C89A3-3B64-E2D4-2802-4599A5E53EDB}" name="Sinks">
           <FILE id="aWLKwI" name="BatchSink.h" compile="0" resource="0" file="Source/BatchSink.h"/>
