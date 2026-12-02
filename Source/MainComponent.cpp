@@ -1,7 +1,7 @@
 #include "MainComponent.h"
 #include "TemporalFeatures.h"
 #include "SpectralFeatures.h"
-#include "Setup.h"
+#include "Factory.h"
 
 
 //TODO: usare valuetreestate
@@ -265,7 +265,8 @@ MainComponent::MainComponent() {
     else {
         setAudioChannels(2, 2);
     }
-}
+
+ }
 
 MainComponent::~MainComponent() {
     setLookAndFeel(nullptr);

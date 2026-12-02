@@ -28,6 +28,8 @@
       </GROUP>
       <GROUP id="{02B46F79-98E0-4532-B5D3-B85AB15FE690}" name="DSP">
         <GROUP id="{8B03EF58-0E7F-C14F-8914-A6F32A10EEE2}" name="Descriptors">
+          <FILE id="aARno1" name="Factory.cpp" compile="1" resource="0" file="Source/Factory.cpp"/>
+          <FILE id="O4hKCS" name="Factory.h" compile="0" resource="0" file="Source/Factory.h"/>
           <FILE id="Ny5WTm" name="FeaturesSettings.h" compile="0" resource="0"
                 file="Source/FeaturesSettings.h"/>
           <FILE id="RTUVjC" name="ParameterDescriptor.h" compile="0" resource="0"
