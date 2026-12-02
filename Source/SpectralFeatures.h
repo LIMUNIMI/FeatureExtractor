@@ -1,10 +1,13 @@
 #pragma once
 #include <JuceHeader.h>
 #include "Features.h"
+#include "FeaturesSettings.h"
+
 
 class SpectralMoments : public SpectralFeature {
 public:
-	SpectralMoments() : SpectralFeature(10) {} ;
+	SpectralMoments(const SpectralMomentsSettings& settings = SpectralMomentsSettings()) :
+		SpectralFeature(settings.fftOrder()), magnitudeThreshold(settings.magnitudeThreshold()) {}
 	~SpectralMoments() {};
 
 	void prepareToPlay(double sr, int samplesPerBlock) override {
@@ -30,21 +33,24 @@ private:
 	float kurtosis = 0.0f;
 	std::vector<float> moments = { 0.0f, 0.0f, 0.0f, 0.0f };
 
+	float magnitudeThreshold;
+
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SpectralMoments)
 };
 
 class F0 : public SpectralFeature {
 public:
-	F0() : SpectralFeature(12) {};
+	F0(const F0Settings& settings = F0Settings()) :SpectralFeature(settings.fftOrder()), minFreq(settings.minFreq()),
+		maxFreq(settings.minFreq()), strengthThreshold(settings.strengthThreshold()), numCandidates(settings.numCandidates()) {}
 	~F0() {};
 
 	void prepareToPlay(double sr, int samplesPerBlock) override {
 		SpectralFeature::prepareToPlay(sr, samplesPerBlock);
-		mSampleRate = sampleRate;
-		mBlockSize = samplesPerBlock; 
+		sampleRate = sampleRate;
+		blockSize = samplesPerBlock; 
 		setupAlgorithmParameters(); 
-		mCurrentPitchHz = 0.0f;
-		mCurrentStrength = 0.0f;
+		currentPitchHz = 0.0f;
+		currentStrength = 0.0f;
 		f0 = { 0.0f };
 	}
 
@@ -58,25 +64,26 @@ public:
 private:
 
 	// Parametri base 
-	double mSampleRate = 44100.0;
-	int mBlockSize = 512;
-	float mCurrentPitchHz = 0.0f;
-	float mCurrentStrength = 0.0f;
+	double sampleRate = 44100.0;
+	int blockSize = 512;
+	float currentPitchHz = 0.0f;
+	float currentStrength = 0.0f;
 	std::vector<float> f0 = { 0.0f };
+	int numCandidates;
 
 	// Parametri algoritmo SWIPE 
-	double mMinFreq = 80.0;
-	double mMaxFreq = 2000.0;
-	double mStrengthThreshold = 0.15; // DEBUG !!!! 0.5 
+	double minFreq = 80.0;
+	double maxFreq = 2000.0;
+	double strengthThreshold = 0.15; // DEBUG !!!! 0.5 
 
 	// Strutture dati SWIPE
-	std::vector<double> mPitchCandidates;
-	std::vector<double> mErbFrequencies;
-	std::vector<int> mPrimes;
+	std::vector<double> pitchCandidates;
+	std::vector<double> erbFrequencies;
+	std::vector<int> primes;
 
 	// Matrici per analisi 
-	std::vector<std::vector<float>> mLoudnessMatrix;
-	std::vector<float> mStrengthVector;
+	std::vector<std::vector<float>> loudnessMatrix;
+	std::vector<float> strengthVector;
 
 	//setup
 	void setupAlgorithmParameters();
@@ -99,7 +106,8 @@ private:
 
 class Chromagram : public SpectralFeature {
 public:
-	Chromagram() : SpectralFeature(12) {};
+	Chromagram(const ChromagramSettings& settings = ChromagramSettings()) :SpectralFeature(settings.fftOrder()),
+		minFreq(settings.minFreq()), energyThreshold(settings.energyThreshold()) {}
 	~Chromagram() {};
 
 	void prepareToPlay(double sr, int samplesPerBlock) override;
@@ -118,6 +126,8 @@ public:
 
 private:
 	std::vector<float> chroma = std::vector<float>(12, 0.0f);
+	float minFreq;
+	float energyThreshold;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Chromagram)
 };

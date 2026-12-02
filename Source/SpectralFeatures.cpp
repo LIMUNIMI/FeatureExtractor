@@ -89,52 +89,52 @@ std::vector<int> F0::sieve(int n)
 
 void F0::generatePitchCandidates()
 {
-    mPitchCandidates.clear();
+    pitchCandidates.clear();
 
-    double minErb = hzToErb(mMinFreq);
-    double maxErb = hzToErb(mMaxFreq);
+    double minErb = hzToErb(minFreq);
+    double maxErb = hzToErb(maxFreq);
     int numCandidates = 100;
 
     for (int i = 0; i < numCandidates; ++i)
     {
         double erb = minErb + (maxErb - minErb) * i / (numCandidates - 1.0);
-        mPitchCandidates.push_back(erbToHz(erb));
+        pitchCandidates.push_back(erbToHz(erb));
     }
 }
 
 void F0::generatePrimes(int maxHarmonic)
 {
-    mPrimes.clear();
+    primes.clear();
     // Fondamentale = 1
-    mPrimes.push_back(1);
+    primes.push_back(1);
 
     // Aggiungi altri primi
     std::vector<int> sievePrimes = sieve(std::min(maxHarmonic, 97));
-    mPrimes.insert(mPrimes.end(), sievePrimes.begin(), sievePrimes.end());
+    primes.insert(primes.end(), sievePrimes.begin(), sievePrimes.end());
 }
 
 void F0::setupAlgorithmParameters() {
     generatePitchCandidates();
 
-    double minErb = hzToErb(mMinFreq / 2.0);
-    double maxErb = hzToErb(mSampleRate / 2.0);
+    double minErb = hzToErb(minFreq / 2.0);
+    double maxErb = hzToErb(sampleRate / 2.0);
     int numErbChannels = 48;
 
-    mErbFrequencies.clear();
+    erbFrequencies.clear();
     for (int i = 0; i < numErbChannels; ++i)
     {
         double erb = minErb + (maxErb - minErb) * i / (numErbChannels - 1.0);
-        mErbFrequencies.push_back(erbToHz(erb));
+        erbFrequencies.push_back(erbToHz(erb));
     }
 
-    int maxHarmonic = (int)(mSampleRate / (2.0 * mMinFreq));
+    int maxHarmonic = (int)(sampleRate / (2.0 * minFreq));
     generatePrimes(maxHarmonic);
 
-    mLoudnessMatrix.resize(mPitchCandidates.size());
-    for (auto& row : mLoudnessMatrix)
-        row.resize(mPrimes.size(), 0.0f);
+    loudnessMatrix.resize(pitchCandidates.size());
+    for (auto& row : loudnessMatrix)
+        row.resize(primes.size(), 0.0f);
 
-    mStrengthVector.resize(mPitchCandidates.size(), 0.0f);
+    strengthVector.resize(pitchCandidates.size(), 0.0f);
 }
 
 float F0::interpolatePeak(const std::vector<float>& data, int peakIndex)
@@ -156,19 +156,19 @@ float F0::interpolatePeak(const std::vector<float>& data, int peakIndex)
 }
 
 void F0::calculateSpectralFeatures(const std::vector<float>& magnitudes, int fftSize, int numBins) {
-    const double hzToBin = (double)fftSize / mSampleRate;
+    const double hzToBin = (double)fftSize / sampleRate;
 
-    for (size_t pitchIdx = 0; pitchIdx < mPitchCandidates.size(); ++pitchIdx)
+    for (size_t pitchIdx = 0; pitchIdx < pitchCandidates.size(); ++pitchIdx)
     {
-        double f0 = mPitchCandidates[pitchIdx];
+        double f0 = pitchCandidates[pitchIdx];
 
-        for (size_t primeIdx = 0; primeIdx < mPrimes.size(); ++primeIdx)
+        for (size_t primeIdx = 0; primeIdx < primes.size(); ++primeIdx)
         {
-            double harmonicFreq = f0 * mPrimes[primeIdx];
+            double harmonicFreq = f0 * primes[primeIdx];
 
-            if (harmonicFreq > mSampleRate / 2.0)
+            if (harmonicFreq > sampleRate / 2.0)
             {
-                mLoudnessMatrix[pitchIdx][primeIdx] = 0.0f;
+                loudnessMatrix[pitchIdx][primeIdx] = 0.0f;
                 continue;
             }
 
@@ -176,11 +176,11 @@ void F0::calculateSpectralFeatures(const std::vector<float>& magnitudes, int fft
 
             if (binIndex >= 0 && binIndex < numBins)
             {
-                mLoudnessMatrix[pitchIdx][primeIdx] = magnitudes[binIndex];
+                loudnessMatrix[pitchIdx][primeIdx] = magnitudes[binIndex];
             }
             else
             {
-                mLoudnessMatrix[pitchIdx][primeIdx] = 0.0f;
+                loudnessMatrix[pitchIdx][primeIdx] = 0.0f;
             }
         }
     }
@@ -188,42 +188,42 @@ void F0::calculateSpectralFeatures(const std::vector<float>& magnitudes, int fft
     calculateStrength();
     findPitch();
 
-    f0[0] = mCurrentPitchHz;
+    f0[0] = currentPitchHz;
 }
 
 void F0::findPitch()
 {
-    auto maxIt = std::max_element(mStrengthVector.begin(), mStrengthVector.end());
+    auto maxIt = std::max_element(strengthVector.begin(), strengthVector.end());
 
-    if (maxIt == mStrengthVector.end() || *maxIt < mStrengthThreshold)
+    if (maxIt == strengthVector.end() || *maxIt < strengthThreshold)
     {
-        mCurrentPitchHz = 0.0f;
-        mCurrentStrength = 0.0f;
+        currentPitchHz = 0.0f;
+        currentStrength = 0.0f;
         return;
     }
 
-    int peakIndex = (int)std::distance(mStrengthVector.begin(), maxIt);
-    mCurrentStrength = *maxIt;
+    int peakIndex = (int)std::distance(strengthVector.begin(), maxIt);
+    currentStrength = *maxIt;
 
     // CONTROLLO ANTI-SUBARMONICA RAFFORZATO
     // Verifica ottave superiori (2x, 3x, 4x)
-    float candidateFreq = (float)mPitchCandidates[peakIndex];
+    float candidateFreq = (float) pitchCandidates[peakIndex];
 
     // Controlla se esistono multipli (armoniche intere) con strength simile
     for (int multiplier = 2; multiplier <= 4; ++multiplier)
     {
         float targetFreq = candidateFreq * multiplier;
 
-        if (targetFreq > mMaxFreq)
+        if (targetFreq > maxFreq)
             break;
 
         // Cerca il candidato pi� vicino a targetFreq
         float bestDist = 1000.0f;
         int bestIdx = -1;
 
-        for (size_t i = peakIndex + 1; i < mPitchCandidates.size(); ++i)
+        for (size_t i = peakIndex + 1; i < pitchCandidates.size(); ++i)
         {
-            float testFreq = (float)mPitchCandidates[i];
+            float testFreq = (float) pitchCandidates[i];
             float dist = std::abs(testFreq - targetFreq);
 
             if (dist < bestDist && dist < 30.0f) // Tolleranza 30 Hz
@@ -237,44 +237,44 @@ void F0::findPitch()
         }
 
         // Se troviamo un multiplo con strength maggiore del 80%, � probabile sia la vera fondamentale
-        if (bestIdx >= 0 && mStrengthVector[bestIdx] > *maxIt * 0.8f)
+        if (bestIdx >= 0 && strengthVector[bestIdx] > *maxIt * 0.8f)
         {
             peakIndex = bestIdx;
-            mCurrentStrength = mStrengthVector[bestIdx];
-            candidateFreq = (float)mPitchCandidates[bestIdx];
+            currentStrength = strengthVector[bestIdx];
+            candidateFreq = (float) pitchCandidates[bestIdx];
             // Continua a cercare multipli ancora pi� alti
         }
     }
 
     // Interpolazione parabolica
-    float interpolatedPitch = interpolatePeak(mStrengthVector, peakIndex);
+    float interpolatedPitch = interpolatePeak( strengthVector, peakIndex);
 
-    if (interpolatedPitch >= 0 && interpolatedPitch < (float)mPitchCandidates.size())
+    if (interpolatedPitch >= 0 && interpolatedPitch < (float) pitchCandidates.size())
     {
         int idx = (int)interpolatedPitch;
         float frac = interpolatedPitch - idx;
 
-        if (idx + 1 < (int)mPitchCandidates.size())
-            mCurrentPitchHz = (float)(mPitchCandidates[idx] * (1.0 - frac) +
-                mPitchCandidates[idx + 1] * frac);
+        if (idx + 1 < (int) pitchCandidates.size())
+            currentPitchHz = (float)(pitchCandidates[idx] * (1.0 - frac) +
+                pitchCandidates[idx + 1] * frac);
         else
-            mCurrentPitchHz = (float)mPitchCandidates[idx];
+            currentPitchHz = (float) pitchCandidates[idx];
     }
     else
     {
-        mCurrentPitchHz = candidateFreq;
+        currentPitchHz = candidateFreq;
     }
 }
 
 void F0::calculateStrength() {
 
-    for (size_t pitchIdx = 0; pitchIdx < mPitchCandidates.size(); ++pitchIdx)
+    for (size_t pitchIdx = 0; pitchIdx < pitchCandidates.size(); ++pitchIdx)
     {
         float weightedSum = 0.0f;
 
-        for (size_t primeIdx = 0; primeIdx < mPrimes.size(); ++primeIdx)
+        for (size_t primeIdx = 0; primeIdx < primes.size(); ++primeIdx)
         {
-            float loudness = mLoudnessMatrix[pitchIdx][primeIdx];
+            float loudness = loudnessMatrix[pitchIdx][primeIdx];
 
             if (loudness > 0.0f)
             {
@@ -286,18 +286,18 @@ void F0::calculateStrength() {
 
         // CRITICAL: Usa SOMMA ponderata, NON media ponderata
         // Questo permette a 440Hz di dominare su 220Hz
-        mStrengthVector[pitchIdx] = weightedSum;
+        strengthVector[pitchIdx] = weightedSum;
     }
 
     // Normalizza (necessario per comparare con threshold)
-    float maxStrength = *std::max_element(mStrengthVector.begin(), mStrengthVector.end());
+    float maxStrength = *std::max_element(strengthVector.begin(), strengthVector.end());
 
     //DBG("DEBUG Strength: maxStrength BEFORE norm = " + juce::String(maxStrength));
     //DBG("DEBUG Strength threshold = " + juce::String(mStrengthThreshold));
 
     if (maxStrength > 0.0f)
     {
-        for (auto& s : mStrengthVector)
+        for (auto& s : strengthVector)
             s /= maxStrength;
     }
 }

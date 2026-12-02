@@ -1,12 +1,13 @@
 #pragma once
-#include "Features.h"
 #include <JuceHeader.h>
+#include "Features.h"
+#include "FeaturesSettings.h"
 
 class RRMS : public Feature {
 public:
-	RRMS(float defaultTime = 0.035f, float defaultMaxTime = 1.0f) : rmsTime(defaultTime), maxTime(defaultMaxTime) {}
-
-	~RRMS(){}
+	RRMS(const RRMSSettings& settings = RRMSSettings()) : RRMS(settings.windowSize(), 1.0f) {}
+	RRMS(float windowSeconds, float maxSeconds) : maxTime(maxSeconds), rmsTime(windowSeconds) {} // usato da Brigthness
+	~RRMS() {}
 
 	String getName() const override { return "RRMS"; }
 
@@ -37,7 +38,7 @@ private:
 
 class PAN : public Feature {
 public:
-	PAN() {}
+	PAN(const PANSettings& settings = PANSettings()) : silenceThreshold(settings.silenceThreshold()) {}
 
 	~PAN() {}
 
@@ -54,14 +55,15 @@ public:
 
 private:
 	std::vector<float> panValue = { 0.0f };
+	float silenceThreshold;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PAN)
 };
 
 class Brightness : public Feature {
 public:
-	Brightness() {}
-
+	Brightness(const BrightnessSettings& settings = BrightnessSettings()) : envelope(settings.windowSize(), 1.0f),
+		filterEnvelope(settings.windowSize(), 1.0f), silenceThreshold(settings.silenceThreshold()) {}
 	~Brightness() {}
 
 	String getName() const override { return "Brightness"; }
@@ -81,13 +83,15 @@ private:
 	double sampleRate = 44100.;
 	RRMS envelope, filterEnvelope;
 	float lastSample = 0.0f;
+	float silenceThreshold;
+
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Brightness)
 };
 
 class ZCR : public Feature {
 public:
-	ZCR() {}
+	ZCR(const ZCRSettings& settings = ZCRSettings()) : crossThreshold(settings.crossThreshold()) {}
 
 	~ZCR() {}
 
@@ -105,6 +109,7 @@ public:
 private:
 	std::vector<float> zcrValue = { 0.0f };
 	int lastSign = 0;
+	float crossThreshold;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ZCR)
 };
