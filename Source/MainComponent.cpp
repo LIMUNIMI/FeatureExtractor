@@ -1,6 +1,8 @@
 #include "MainComponent.h"
 #include "TemporalFeatures.h"
 #include "SpectralFeatures.h"
+#include "Setup.h"
+
 
 //TODO: usare valuetreestate
 //TODO: tasto refresh midi
