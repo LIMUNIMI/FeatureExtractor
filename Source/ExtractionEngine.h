@@ -4,9 +4,8 @@
 #include "Functionals.h"
 #include "FeatureMapper.h"
 #include "AudioPlayer.h"
-
 #include "MidiOscSink.h"
-#include "CsvFormat.h"
+#include "Setup.h"
 
 class MyFeatureExtractor : public ThreadWithProgressWindow {
 public:
@@ -20,6 +19,9 @@ public:
 	AudioPlayer& getAudioPlayer() { return audioPlayer; }
 	std::function<void()> onStateChanged;
 
+	//setup
+	void setSetup(std::shared_ptr<Setup> newSetup) { setup = std::move(newSetup); }
+
 	//csv
 	void setCsvPath(const juce::String& newPath) { csvPath = newPath; }
 	juce::String getCsvPath() const { return csvPath; }
@@ -27,8 +29,6 @@ public:
 		csvFileName = File::createLegalFileName(newName);
 	}
 	String getCsvFileName() const { return csvFileName; }
-	void setCsvFormat(const CsvFormat& newFormat) { csvFormat = newFormat; }
-	void setExport(const Export& newExportMode) { exportMode = newExportMode; }
 
 	//osc
 	void setOscIP(String ip) { oscIP = ip; }
@@ -57,16 +57,11 @@ public:
 	//feature stuff
 	std::function<void()> onPrepareForBatch;
 	void prepareLiveFeatures();
-	void setActiveFeatures(std::vector<Feature*> features) { activeFeatures = features; buildLiveSink(); };
-
-	void setActiveFunctionals(std::vector<Functional*> functionals) {
-		activeFunctionals = functionals;
-	}
 
 private:
-	//feature stuff
-	std::vector<Functional*> activeFunctionals;
-	std::vector<Feature*> activeFeatures;
+	//setup
+	std::shared_ptr<Setup> setup;
+	std::shared_ptr<Setup> batchSetup;
 
 	//csv
 	String csvPath;
@@ -91,14 +86,16 @@ private:
 	MidiOscSink liveSink{ deviceManager };
 	std::array<float, MidiOscSink::N_MAX_COL> liveFrame{};
 	void buildLiveSink();
+	std::vector<std::unique_ptr<Feature>> liveFeatures;
 
 	//batch mode
 	void processFile(std::vector<File> filesToProcess);
 	std::vector<File> filesToProcessRun;
-	juce::StringArray buildSchema() const;	// intestazione, una volta
-	static bool processOneFile(const juce::File& file, IResultSink& sink, juce::AudioFormatManager& format,
-		const std::vector<Feature*>& features, juce::Thread& thread);	// worker: un file, tutti i blocchi
+
 	void run() override;	// orchestratore: cicla, progresso, annulla
+	juce::StringArray buildSchema(const Setup& setup) const;	// intestazione, una volta
+	static bool processOneFile(const juce::File& file, IResultSink& sink, juce::AudioFormatManager& format,
+		const Setup& setup, juce::Thread& thread);	// worker: un file, tutti i blocchi
 
 	//msg sample rate
 	double sr = 44100.;

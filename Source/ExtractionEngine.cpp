@@ -4,7 +4,7 @@
 #include "CsvAggregateSink.h"
 #include "CsvFrameSink.h"
 #include "BatchSink.h"
-
+#include "Factory.h"
 
 #define BATCH_BLOCK_SIZE 1024
 
@@ -35,13 +35,24 @@ MyFeatureExtractor::MyFeatureExtractor(AudioDeviceManager& audioDeviceManager) :
 
 void MyFeatureExtractor::buildLiveSink() {
 
+    std::vector<Feature*> activeFeatures;
+    for (auto& f : liveFeatures) {
+
+        activeFeatures.push_back(f.get());
+    }
     liveSink.prepareToPlay(bufferSize, sr);
     liveSink.setFeatures(activeFeatures);
 }
 
 void MyFeatureExtractor::prepareLiveFeatures() {
 
-    for (auto* f : activeFeatures) {
+    liveFeatures.clear();
+
+    if (setup != nullptr) {
+        instantiateFeatures(*setup, liveFeatures);
+    }
+
+    for (auto& f : liveFeatures) {
         f->prepareToPlay(sr, bufferSize);
     }
     buildLiveSink();
@@ -72,7 +83,7 @@ void MyFeatureExtractor::getNextAudioBlock(const AudioSourceChannelInfo& bufferT
                 bufferToFill.numSamples);
 
             int numValues = 0;
-            for (auto f : activeFeatures) {
+            for (auto& f : liveFeatures) {
                 f->processBlock(proxyBuffer);
                 for (float val : f->values()) {
                     if (numValues < liveFrame.size()) {
@@ -90,30 +101,45 @@ void MyFeatureExtractor::processFile(std::vector<File> filesToProcess) {
 
     if (onPrepareForBatch) onPrepareForBatch();
 
-    if (filesToProcess.empty()) return;
+    if (filesToProcess.empty() || setup == nullptr) return;
 
     filesToProcessRun = filesToProcess;
+
+    batchSetup = setup;
 
     ThreadWithProgressWindow::launchThread();
 }
 
-juce::StringArray MyFeatureExtractor::buildSchema() const {
+juce::StringArray MyFeatureExtractor::buildSchema(const Setup& setup) const {
 
     StringArray schema;
-    for (auto* f : activeFeatures) {
+    std::vector<std::unique_ptr<Feature>> features;
+
+    if (!instantiateFeatures(setup, features)) {
+        return schema;
+    }
+
+    for (auto& f : features) {
         schema.addArray(f->outputNames());
     }
     return schema;
+
 }
 
 bool MyFeatureExtractor::processOneFile(const juce::File& file, IResultSink& sink, juce::AudioFormatManager& format,
-    const std::vector<Feature*>& features, juce::Thread& thread) {
+    const Setup& setup, juce::Thread& thread) {
 
     std::unique_ptr<AudioFormatReader> reader(format.createReaderFor(file));
     if (reader != nullptr) {
+
+        std::vector<std::unique_ptr<Feature>> features;
+
+        if (!instantiateFeatures(setup, features)) {
+            return false;
+        }
         
         int numCol = 0;
-        for (auto* f : features) {
+        for (auto& f : features) {
             f->prepareToPlay(reader->sampleRate, BATCH_BLOCK_SIZE);
             numCol += f->outputNames().size();
         }
@@ -131,7 +157,7 @@ bool MyFeatureExtractor::processOneFile(const juce::File& file, IResultSink& sin
             reader->read(&buffer, 0, BATCH_BLOCK_SIZE, startSample, true, true);
 
             int i = 0;
-            for (auto* f : features) {
+            for (auto& f : features) {
                 f->processBlock(buffer);
                 for (float val : f->values()) {
                     frame[i++] = val;
@@ -152,35 +178,45 @@ bool MyFeatureExtractor::processOneFile(const juce::File& file, IResultSink& sin
 void MyFeatureExtractor::run() {
     auto startTime = Time::getMillisecondCounterHiRes();
     bool processCancelled = false;
+    const Setup& batch = *batchSetup;
+    const auto mode = batch.csv.exportMode;
 
     std::unique_ptr<CsvAggregateSink> aggSink;
     std::unique_ptr<CsvFrameSink> frameSink;
 
-    const auto mode = exportMode;
+    std::vector<std::unique_ptr<Functional>> functionals;
+    std::vector<Functional*> functionalPtrs;
 
-    if (mode != Export::Frame) {
-        aggSink = std::make_unique<CsvAggregateSink>(File(csvPath).getChildFile(csvFileName + ".csv"), activeFunctionals, csvFormat);
+    juce::StringArray schema = buildSchema(batch);
+    const bool validSetup = !schema.isEmpty() && (instantiateFunctionals(batch, functionals) || mode == Export::Frame);
+
+    for (auto& func : functionals) {
+        functionalPtrs.push_back(func.get());
     }
 
-    if (mode != Export::Aggregate) {
-        frameSink = std::make_unique<CsvFrameSink>(File(csvPath).getChildFile(csvFileName + "_frames.csv"), csvFormat);
+    if (validSetup) {
+        if (mode != Export::Frame) {
+            aggSink = std::make_unique<CsvAggregateSink>(File(csvPath).getChildFile(csvFileName + ".csv"), functionalPtrs, batch.csv.format);
+        }
+        if (mode != Export::Aggregate) {
+            frameSink = std::make_unique<CsvFrameSink>(File(csvPath).getChildFile(csvFileName + "_frames.csv"), batch.csv.format);
+        }
     }
 
     bool outputFail = (aggSink && aggSink->isNull()) || (frameSink && frameSink->isNull());
 
-    if (!outputFail) {
+    if (!outputFail && validSetup) {
 
         BatchSink sink;
         sink.add(aggSink.get());
         sink.add(frameSink.get());
-
-        sink.begin(buildSchema());
+        sink.begin(schema);
 
         int progressCount = 0;
 
         for (const auto& file : filesToProcessRun) {
            
-            if (processOneFile(file, sink, formatManager ,activeFeatures, *this)) {
+            if (processOneFile(file, sink, formatManager, batch, *this)) {
                 setProgress(progressCount / (double)filesToProcessRun.size());
                 progressCount++;
             }
@@ -196,7 +232,16 @@ void MyFeatureExtractor::run() {
     auto stopTime = Time::getMillisecondCounterHiRes();
     auto totalTimeSeconds = (stopTime - startTime) / 1000.0f;
 
-    if (outputFail) {
+    if (!validSetup) {
+        MessageManager::callAsync([this] {
+            if (onStateChanged) onStateChanged();
+            String message;
+            message << "Setup is not valid";
+            NativeMessageBox::showMessageBoxAsync(AlertWindow::WarningIcon, "Error", message);
+            });
+    }
+
+    else if (outputFail) {
         MessageManager::callAsync([this] {
             if (onStateChanged) onStateChanged();
             String message;
@@ -225,7 +270,7 @@ void MyFeatureExtractor::run() {
 void MyFeatureExtractor::releaseResources() {
     audioPlayer.releaseResources();
     if (!isThreadRunning()) {
-        for (auto* f : activeFeatures) f->releaseResources();
+        for (auto& f : liveFeatures) f->releaseResources();
     }
     
 }
