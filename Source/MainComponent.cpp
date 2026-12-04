@@ -2,6 +2,7 @@
 #include "TemporalFeatures.h"
 #include "SpectralFeatures.h"
 #include "Factory.h"
+#include "Setup.h"
 
 
 //TODO: usare valuetreestate
@@ -94,7 +95,7 @@ MainComponent::MainComponent() {
 
     extractor.getAudioPlayer().onLiveModeToggled = [this](bool isLive) {
         if (isLive) {
-            extractor.setActiveFeatures(getActiveFeatures());
+            extractor.setSetup(buildSetup());
             extractor.prepareLiveFeatures();
         }
         extractor.setLiveMode(isLive); ///
@@ -102,15 +103,14 @@ MainComponent::MainComponent() {
         };
 
     extractor.getAudioPlayer().onPlaybackStarted = [this](double sampleRate, int blockSize) {
-        extractor.setActiveFeatures(getActiveFeatures());
+        extractor.setSetup(buildSetup());
         extractor.prepareLiveFeatures();
         if (extractor.onStateChanged) extractor.onStateChanged();
         };
 
     extractor.onPrepareForBatch = [this] {
         if (extractor.onStateChanged) extractor.onStateChanged();
-        extractor.setActiveFeatures(getActiveFeatures());
-        extractor.setActiveFunctionals(getActiveFunctionals());
+        extractor.setSetup(buildSetup());
         };
 
     addAndMakeVisible(extractor.getAudioPlayer());
@@ -289,13 +289,13 @@ void MainComponent::updateBatch()
 {
     switch (exportModeList.getSelectedId()) {
     case 1:
-        extractor.setExport(Export::Aggregate);
+        csvOptions.exportMode = Export::Aggregate;
         break;
     case 2:
-        extractor.setExport(Export::Frame);
+        csvOptions.exportMode = Export::Frame;
         break;
     case 3:
-        extractor.setExport(Export::Both);
+        csvOptions.exportMode = Export::Both;
         break;
     }
 
@@ -310,12 +310,10 @@ void MainComponent::updateBatch()
         decSep = ",";
     }
 
-    CsvFormat newFormat;
-    newFormat.sep = sep;
-    newFormat.decimalSep = decSep;
-    newFormat.precision = precisionList.getSelectedId();
+    csvOptions.format.sep = sep;
+    csvOptions.format.decimalSep = decSep;
+    csvOptions.format.precision = precisionList.getSelectedId();
 
-    extractor.setCsvFormat(newFormat);
 }
 
 void MainComponent::updateInterfaceState() {
@@ -338,26 +336,19 @@ void MainComponent::updateInterfaceState() {
     precisionList.setEnabled(shouldBeEnabled);
 }
 
-std::vector<Feature*> MainComponent::getActiveFeatures() {
-    std::vector<Feature*> active;
-    auto& allFeatures = featList.getFeatures();
-    for (int i = 0; i < allFeatures.size(); ++i) {
-        if (featList.isRowSelected(i)) {
-            active.push_back(allFeatures[i]);
-        }
-    }
-    return active;
-}
+std::shared_ptr<Setup> MainComponent::buildSetup() const {
 
-std::vector<Functional*> MainComponent::getActiveFunctionals() {
-    std::vector<Functional*> active;
-    auto& allFunctionals = funcList.getFunctionals();
-    for (int i = 0; i < allFunctionals.size(); ++i) {
-        if (funcList.isRowSelected(i)) {
-            active.push_back(allFunctionals[i]);
-        }
-    }
-    return active;
+    auto setup = std::make_shared<Setup>();
+
+    for (const auto& feat : featList.getSelected())
+        setup->addFeature(feat, makeSettings(feat));
+
+    for (const auto& func : funcList.getSelected())
+        setup->functionals.push_back(func);
+
+    setup->csv = csvOptions;
+
+    return setup;
 }
 
 void MainComponent::pathButtonClicked()

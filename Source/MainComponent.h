@@ -4,7 +4,7 @@
 #include "FeatureList.h"
 #include "ExtractionEngine.h"
 #include "MyTheme.h"
-
+#include "Setup.h"
 #include "CsvFormat.h"
 
 
@@ -40,8 +40,7 @@ private:
 
     void updateInterfaceState();
 
-    std::vector<Feature*> getActiveFeatures();
-    std::vector<Functional*> getActiveFunctionals();
+    std::shared_ptr<Setup> buildSetup() const;
 
     Label csvLabel;
     FuncList funcList;
@@ -50,6 +49,8 @@ private:
     TextEditor csvNameEditor;
     Label csvSelectFolderLabel;
     Label csvNameLabel;
+    CsvOptions csvOptions;
+
 
     //sample rate
     Slider rateSlider;
