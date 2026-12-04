@@ -1,17 +1,11 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include "Functionals.h"
+#include "Factory.h"
 
 class FuncList : public juce::Component, public juce::ListBoxModel {
 public:
-    FuncList() {
-        functionals.add(new Average());
-        functionals.add(new Median());
-        functionals.add(new StdDev());
-        functionals.add(new IQR());
-        functionals.add(new Max());
-        functionals.add(new Min());
+    FuncList() : functionals(getFunctionals()) {
 
         addAndMakeVisible(&functionalsGroup);
         functionalsGroup.setText("Functionals");
@@ -58,7 +52,7 @@ public:
         g.setFont(juce::Font("Sans-Serif", 14.0f, juce::Font::plain));
 
         if (rowNumber < (int)functionals.size()) {
-            g.drawText(functionals[rowNumber]->getName(), 10, 0, width, height, juce::Justification::centredLeft);
+            g.drawText(functionals[rowNumber], 10, 0, width, height, juce::Justification::centredLeft);
         }
     }
 
@@ -68,11 +62,20 @@ public:
         return funcListBox.isRowSelected(row);
     }
 
-    juce::OwnedArray<Functional>& getFunctionals() { return functionals; }
+    juce::StringArray getSelected() const {
+        juce::StringArray selected;
+
+        for (int row = 0; row < functionals.size(); ++row) {
+            if (funcListBox.isRowSelected(row)) {
+                selected.add(functionals[row]);
+            }
+        }
+        return selected;
+    }
 
 private:
     juce::ListBox funcListBox;
-    juce::OwnedArray<Functional> functionals;
+    juce::StringArray functionals;
     juce::GroupComponent functionalsGroup; 
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FuncList)

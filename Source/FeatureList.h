@@ -1,20 +1,10 @@
 #pragma once
-
 #include <JuceHeader.h>
-#include "Features.h"
-#include "TemporalFeatures.h"
-#include "SpectralFeatures.h"
+#include "Factory.h"
 
 class FeatList : public juce::Component, public juce::ListBoxModel {
 public:
-    FeatList() {
-        features.add(new RRMS());
-        features.add(new PAN());
-        features.add(new Brightness());
-        features.add(new ZCR());
-        features.add(new SpectralMoments());
-        features.add(new Chromagram());
-        features.add(new F0());
+    FeatList() : features(getFeatures()) {
 
         addAndMakeVisible(&featuresGroup);
         featuresGroup.setText("Features");
@@ -61,7 +51,7 @@ public:
         g.setFont(juce::Font("Sans-Serif", 14.0f, juce::Font::plain));
 
         if (rowNumber < (int)features.size()) {
-            g.drawText(features[rowNumber]->getName(), 10, 0, width, height, juce::Justification::centredLeft);
+            g.drawText(features[rowNumber], 10, 0, width, height, juce::Justification::centredLeft);
         }
     }
 
@@ -71,11 +61,20 @@ public:
         return featListBox.isRowSelected(row);
     }
 
-    juce::OwnedArray<Feature>& getFeatures() { return features; }
+    juce::StringArray getSelected() const {
+        juce::StringArray selected;
+
+        for (int row = 0; row < features.size(); ++row) {
+            if (featListBox.isRowSelected(row)) {
+                selected.add(features[row]);
+            }
+        }
+        return selected;
+    }
 
 private:
     juce::ListBox featListBox;
-    juce::OwnedArray<Feature> features;
+    juce::StringArray features;
     juce::GroupComponent featuresGroup;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FeatList)
