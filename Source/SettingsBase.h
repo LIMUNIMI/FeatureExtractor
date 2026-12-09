@@ -13,6 +13,10 @@ public:
 
 	double getValue(const juce::String& id) const;
 	bool setValue(const juce::String& id, double value);
+	void setDefaultValues();
+
+	juce::ValueTree toValueTree() const;
+	void fromValueTree(const juce::ValueTree& tree);
 
 private:
 	void initialiseParameters() const;

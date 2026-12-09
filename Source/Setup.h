@@ -11,8 +11,8 @@ struct CsvOptions {
 };
 
 struct Setup {
-    int version = 1;
-    std::vector<FeatureRequest>  features;
+    static constexpr int currentVersion = 1;
+    int version = currentVersion;    std::vector<FeatureRequest>  features;
     std::vector<juce::String>    functionals;
     CsvOptions                   csv;
 

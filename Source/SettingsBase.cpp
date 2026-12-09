@@ -70,3 +70,54 @@ int SettingsBase::getIndex(const juce::String& id) const {
 	return -1;
 }
 
+juce::ValueTree SettingsBase::toValueTree() const
+{
+	initialiseParameters();
+
+	juce::ValueTree vt("Settings");
+
+	for (int i = 0; i < descriptors.size(); ++i) {
+		vt.setProperty(descriptors[i].id, String(values[i]), nullptr);
+	}
+	return vt;
+}
+
+void SettingsBase::fromValueTree(const juce::ValueTree& vt)
+{
+	initialiseParameters();
+
+	if (!vt.isValid()) {
+		setDefaultValues();
+		return;
+	}
+
+	for (int i = 0; i < descriptors.size(); ++i) {
+
+		const auto& descriptor = descriptors[i];
+
+		if (vt.hasProperty(descriptor.id)) {
+
+			double val = vt.getProperty(descriptor.id).toString().getDoubleValue();
+			if (descriptor.type == ParameterType::Int) {
+				val = std::round(val);
+			}
+
+			values[i] = juce::jlimit(descriptor.minValue, descriptor.maxValue, val);
+		}
+
+		else {
+
+			values[i] = descriptor.defaultValue;
+		}
+	}
+}
+
+void SettingsBase::setDefaultValues()
+{
+	initialiseParameters();
+
+	for (int i = 0; i < descriptors.size(); ++i) {
+		values[i] = descriptors[i].defaultValue;
+	}
+}
+
