@@ -2,8 +2,7 @@
 #include "TemporalFeatures.h"
 #include "SpectralFeatures.h"
 #include "Factory.h"
-#include "Setup.h"
-
+#include "SetupSerializer.h"
 
 //TODO: usare valuetreestate
 //TODO: tasto refresh midi
@@ -14,6 +13,9 @@
 //TODO: macro file a parte
 
 MainComponent::MainComponent() {
+
+    for (const auto& name : getFeatures())
+        settingsByFeature[name] = makeSettings(name);
 
     setLookAndFeel(&customLF);
 
@@ -95,23 +97,29 @@ MainComponent::MainComponent() {
 
     extractor.getAudioPlayer().onLiveModeToggled = [this](bool isLive) {
         if (isLive) {
-            extractor.setSetup(buildSetup());
+            commitSetup();
             extractor.prepareLiveFeatures();
         }
-        extractor.setLiveMode(isLive); ///
-        if (extractor.onStateChanged) extractor.onStateChanged();
-        };
+        extractor.setLiveMode(isLive);
+        if (extractor.onStateChanged) {
+            extractor.onStateChanged();
+        }
+    };
 
     extractor.getAudioPlayer().onPlaybackStarted = [this](double sampleRate, int blockSize) {
-        extractor.setSetup(buildSetup());
+        commitSetup();
         extractor.prepareLiveFeatures();
-        if (extractor.onStateChanged) extractor.onStateChanged();
-        };
+        if (extractor.onStateChanged) {
+            extractor.onStateChanged();
+        }
+    };
 
     extractor.onPrepareForBatch = [this] {
-        if (extractor.onStateChanged) extractor.onStateChanged();
-        extractor.setSetup(buildSetup());
-        };
+        commitSetup();
+        if (extractor.onStateChanged) {
+            extractor.onStateChanged();
+        }
+    };
 
     addAndMakeVisible(extractor.getAudioPlayer());
 
@@ -219,7 +227,7 @@ MainComponent::MainComponent() {
         if (extractor.setMidiOutput(midiOutputList.getSelectedItemIndex())) {
             midiOutputList.setSelectedId(midiOutputList.getSelectedItemIndex() + 1, juce::dontSendNotification);
         }
-        };
+    };
     if (midiOutputList.getSelectedId() == 0) { extractor.setMidiOutput(0); }
 
     addAndMakeVisible(oscTitleLabel);
@@ -266,6 +274,38 @@ MainComponent::MainComponent() {
         setAudioChannels(2, 2);
     }
 
+    // 
+
+    addAndMakeVisible(setupButton);
+    setupButton.setColour(juce::TextButton::buttonColourId, juce::Colour::fromString("#FF2A2A30").brighter(0.1f));
+    setupButton.onClick = [this] { showSetupMenu(); };
+
+    addAndMakeVisible(setupLabel);
+    setupLabel.setColour(juce::Label::textColourId, juce::Colours::white);
+
+    featList.onSelectionChanged = [this] { updateSetupLabel(); };
+    funcList.onSelectionChanged = [this] { updateSetupLabel(); };
+
+    SetupFile::Autosaved last = setupFile.loadAutosave();
+
+    if (!last.loaded.error) {
+        if (last.file != juce::File()) {
+            LoadedSetup autosavedSetup = setupFile.read(last.file);
+
+            if (!autosavedSetup.error) {
+                applySetup(autosavedSetup.setup);
+                setupFile.setSetupFile(last.file, *buildSetup());
+            }
+        }
+
+        applySetup(last.loaded.setup);
+    }
+
+    if (!setupFile.hasSetupFile()) {
+        setupFile.setUntitledSetupFile(*buildSetup());
+    }
+
+    updateSetupLabel();
  }
 
 MainComponent::~MainComponent() {
@@ -313,6 +353,8 @@ void MainComponent::updateBatch()
     csvOptions.format.sep = sep;
     csvOptions.format.decimalSep = decSep;
     csvOptions.format.precision = precisionList.getSelectedId();
+    
+    updateSetupLabel();
 
 }
 
@@ -334,21 +376,8 @@ void MainComponent::updateInterfaceState() {
     sepEditor.setEnabled(shouldBeEnabled);
     decSepEditor.setEnabled(shouldBeEnabled);
     precisionList.setEnabled(shouldBeEnabled);
-}
 
-std::shared_ptr<Setup> MainComponent::buildSetup() const {
-
-    auto setup = std::make_shared<Setup>();
-
-    for (const auto& feat : featList.getSelected())
-        setup->addFeature(feat, makeSettings(feat));
-
-    for (const auto& func : funcList.getSelected())
-        setup->functionals.push_back(func);
-
-    setup->csv = csvOptions;
-
-    return setup;
+    setupButton.setEnabled(shouldBeEnabled);
 }
 
 void MainComponent::pathButtonClicked()
@@ -378,6 +407,11 @@ void MainComponent::resized() {
     settingsBtn.setBounds(buttonsArea.removeFromLeft(40).withSizeKeepingCentre(40, 40));
     buttonsArea.removeFromLeft(10);
     monitorBtn.setBounds(buttonsArea.removeFromLeft(40).withSizeKeepingCentre(40, 40));
+
+    headerArea.removeFromLeft(20);
+    setupButton.setBounds(headerArea.removeFromLeft(90).withSizeKeepingCentre(90, 30));
+    headerArea.removeFromLeft(10);
+    setupLabel.setBounds(headerArea.removeFromLeft(300));
 
     area.removeFromTop(10);
 
@@ -486,8 +520,6 @@ void MainComponent::resized() {
     decSepEditor.setBounds(fmtBoxes.removeFromLeft(fmtW).reduced(1, 0));
     precisionList.setBounds(fmtBoxes.reduced(1, 0));
 
-
-
     rateCol.removeFromTop(0);
     rateSlider.setBounds(rateCol.removeFromTop(70).withSizeKeepingCentre(70, 70));
 }
@@ -515,4 +547,210 @@ void MainComponent::paint(juce::Graphics& g) {
 
     g.setGradientFill(gradient);
     g.drawLine(lineX, lineY, lineX, lineBottom, 1.5f);
+}
+
+void MainComponent::commitSetup() {
+    std::shared_ptr<Setup> setup = buildSetup();
+    setupFile.autosave(*setup);
+    extractor.setSetup(std::move(setup));
+}
+
+std::shared_ptr<Setup> MainComponent::buildSetup() const {
+    auto setup = std::make_shared<Setup>();
+
+    for (const auto& feat : featList.getSelected()) {
+        auto settings = makeSettings(feat);
+        settings->fromValueTree(settingsByFeature.at(feat)->toValueTree());
+        setup->addFeature(feat, std::move(settings));
+    }
+
+    for (const auto& func : funcList.getSelected())
+        setup->functionals.push_back(func);
+
+    setup->csv = csvOptions;
+
+    return setup;
+}
+
+void MainComponent::applySetup(const Setup& setup) {
+
+    for (const auto& entry : settingsByFeature) {
+        entry.second->setDefaultValues();
+    }
+
+    juce::StringArray features, functionals;
+
+    for (const auto& request : setup.features) {
+        features.add(request.name);
+        if (request.settings != nullptr && settingsByFeature.count(request.name) > 0) {
+            settingsByFeature[request.name]->fromValueTree(request.settings->toValueTree());
+        }
+    }
+
+    for (const auto& func : setup.functionals) {
+        functionals.add(func);
+    }
+
+    featList.setSelected(features);
+    funcList.setSelected(functionals);
+
+    csvOptions = setup.csv;
+
+    if (csvOptions.exportMode == Export::Frame) {
+        exportModeList.setSelectedId(2, juce::dontSendNotification);
+    }
+
+    else if (csvOptions.exportMode == Export::Both) {
+        exportModeList.setSelectedId(3, juce::dontSendNotification);
+    }
+
+    else {
+        exportModeList.setSelectedId(1, juce::dontSendNotification);
+    }
+
+    sepEditor.setText(setup.csv.format.sep, false);
+    decSepEditor.setText(setup.csv.format.decimalSep, false);
+    precisionList.setSelectedId(setup.csv.format.precision, juce::dontSendNotification);
+
+    updateSetupLabel();
+}
+
+void MainComponent::updateSetupLabel() {
+    juce::String modified;
+    if (setupFile.hasChanged(*buildSetup())) {
+        modified = "*";
+    }
+
+    setupLabel.setText(setupFile.getDisplayName()+modified, juce::dontSendNotification);
+}
+
+void MainComponent::showSetupMenu() {
+    setupFile.refreshRecent();
+
+    juce::PopupMenu recentMenu;
+    setupFile.fillRecentMenu(recentMenu, 5);
+
+    juce::PopupMenu setupMenu;
+    setupMenu.addItem(1, "New");
+    setupMenu.addItem(2, "Open...");
+    setupMenu.addSeparator();
+    setupMenu.addItem(3, "Save");
+    setupMenu.addItem(4, "Save as...");
+    setupMenu.addSeparator();
+    setupMenu.addSubMenu("Open recent", recentMenu, setupFile.getNumRecent() > 0);
+
+    setupMenu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&setupButton), [this](int id) {
+        if (id == 1) confirmDiscard([this] {
+            applySetup(Setup());
+            setupFile.setUntitledSetupFile(*buildSetup());
+            updateSetupLabel(); });
+
+        else if (id == 2) confirmDiscard([this] { openSetupDialog(); });
+        else if (id == 3) saveSetup();
+        else if (id == 4) saveSetupAs();
+        else if (id >= 5 && id < 10) {
+            const auto file = setupFile.getRecentSetupFile(id - 5);
+            confirmDiscard([this, file] { openSetup(file); });
+        }
+    });
+}
+
+void MainComponent::confirmDiscard(std::function<void()> proceed) {
+
+    if (setupFile.hasChanged(*buildSetup())) { 
+
+        juce::AlertWindow::showYesNoCancelBox(juce::AlertWindow::QuestionIcon, "Unsaved changes",
+            "Save the changes to \"" + setupFile.getDisplayName() + "\"?", "Save", "Discard", "Cancel", this,
+            juce::ModalCallbackFunction::create([this, proceed](int result) {
+                
+                if (result == 1) {                                        
+                    saveSetup([proceed] { juce::MessageManager::callAsync(proceed); });
+                }
+                else if (result == 2) {                                   
+                    juce::MessageManager::callAsync(proceed);
+                }
+            }));
+    }
+
+    else { proceed(); }
+}
+
+void MainComponent::openSetupDialog() {
+    juce::File start;
+    
+    if (setupFile.hasSetupFile()) {
+        start = setupFile.getSetupFile().getParentDirectory();
+    } 
+    else {
+        start = SetupFile::getFolder();
+    }
+
+    setupChooser = std::make_unique<juce::FileChooser>("Open setup", start, "*" + SETUP_FILE_EXTENSION);
+
+    setupChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+        [this](const juce::FileChooser& fc) {
+            const auto file = fc.getResult();
+            if (file != juce::File()) { openSetup(file); }
+        });
+}
+
+void MainComponent::openSetup(const juce::File& file) {
+
+    auto result = setupFile.read(file);
+
+    if (result.error) {
+        juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon, "Could not open setup", result.message);
+        return;
+    }
+
+    applySetup(result.setup);
+    setupFile.setSetupFile(file, *buildSetup());
+    updateSetupLabel();
+}
+
+void MainComponent::saveSetup(std::function<void()> then) {
+
+    if (!setupFile.hasSetupFile()) { 
+        saveSetupAs(std::move(then)); 
+        return; 
+    }
+
+    if (!setupFile.save(*buildSetup())) {
+        juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon, "Saving failed",
+            "The setup could not be written to " + setupFile.getSetupFile().getFullPathName());
+        return;
+    }
+
+    updateSetupLabel();
+    if (then) then();
+}
+
+void MainComponent::saveSetupAs(std::function<void()> then) {
+    juce::File start;
+
+    if (setupFile.hasSetupFile()) {
+        start = setupFile.getSetupFile().getParentDirectory();
+    }
+    else {
+        start = SetupFile::getFolder();
+    }
+
+    setupChooser = std::make_unique<juce::FileChooser>("Save setup", start, "*" + SETUP_FILE_EXTENSION);
+    setupChooser->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+        | juce::FileBrowserComponent::warnAboutOverwriting,
+        [this, then](const juce::FileChooser& fc) {
+            auto file = fc.getResult();
+            if (file == juce::File()) { return; }
+            
+            file = file.withFileExtension(SETUP_FILE_EXTENSION);
+
+            if (!setupFile.saveAs(*buildSetup(), file)) {
+                juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon, "Could not save",
+                    "The setup could not be written to " + file.getFullPathName());
+                return;
+            }
+
+            updateSetupLabel();
+            if (then) then();
+        });
 }

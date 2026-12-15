@@ -39,6 +39,8 @@
           <FILE id="oSYupQ" name="SettingsBase.h" compile="0" resource="0" file="Source/SettingsBase.h"/>
           <FILE id="r26wZ9" name="Setup.cpp" compile="1" resource="0" file="Source/Setup.cpp"/>
           <FILE id="vTI8r6" name="Setup.h" compile="0" resource="0" file="Source/Setup.h"/>
+          <FILE id="mLZPW6" name="SetupFile.cpp" compile="1" resource="0" file="Source/SetupFile.cpp"/>
+          <FILE id="aAfDzw" name="SetupFile.h" compile="0" resource="0" file="Source/SetupFile.h"/>
           <FILE id="WeZ9CW" name="SetupSerializer.cpp" compile="1" resource="0"
                 file="Source/SetupSerializer.cpp"/>
           <FILE id="h1kOe4" name="SetupSerializer.h" compile="0" resource="0"

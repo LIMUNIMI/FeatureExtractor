@@ -6,6 +6,7 @@
 #include "MyTheme.h"
 #include "Setup.h"
 #include "CsvFormat.h"
+#include "SetupFile.h"
 
 
 class MainComponent  : public AudioAppComponent {
@@ -34,7 +35,7 @@ private:
 
     CircleIconButton settingsBtn{ "Settings", BinaryData::settings_svg, BinaryData::settings_svgSize };
     CircleIconButton monitorBtn{ "Monitor", BinaryData::headphones_svg, BinaryData::headphones_svgSize };
-
+    TextButton setupButton{ "Setup" };
 
     AudioVisualiserComponent waveViewer{ 1 }; //per ora un canale
 
@@ -83,7 +84,21 @@ private:
     TextEditor sepEditor, decSepEditor;
     void updateBatch();
 
+    //setup
+    Label setupLabel;
+    SetupFile setupFile;
+    std::map<juce::String, std::unique_ptr<SettingsBase>> settingsByFeature;
+    std::unique_ptr<juce::FileChooser> setupChooser;
 
+    void commitSetup();
+    void applySetup(const Setup& setup);
+    void updateSetupLabel();
+    void showSetupMenu();
+    void confirmDiscard(std::function<void()> proceed);
+    void openSetup(const juce::File& file);
+    void openSetupDialog();
+    void saveSetup(std::function<void()> then = nullptr);
+    void saveSetupAs(std::function<void()> then = nullptr);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };

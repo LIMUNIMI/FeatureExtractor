@@ -148,3 +148,35 @@ LoadedSetup setupFromValueTree(const juce::ValueTree& vt) {
 	result.error = false;
 	return result;
 }
+
+bool saveSetup(const Setup& setup, const juce::File& file)
+{
+	juce::TemporaryFile temp(file);
+
+	if (!temp.getFile().replaceWithText(setupToValueTree(setup).toXmlString())) {
+		return false;
+	}
+
+	if (!temp.overwriteTargetFileWithTemporary()) {
+		return false;
+	}
+
+	return true;
+}
+
+LoadedSetup loadSetup(const juce::File& file)
+{
+	LoadedSetup result;
+
+	if (!file.existsAsFile()) {
+		return result;
+	}
+
+	const auto xml = juce::XmlDocument::parse(file);
+
+	if (xml == nullptr) {
+		return result;
+	}
+
+	return setupFromValueTree(juce::ValueTree::fromXml(*xml));
+}

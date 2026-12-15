@@ -56,7 +56,11 @@ public:
         }
     }
 
-    void selectedRowsChanged(int lastRowSelected) override {}
+    std::function<void()> onSelectionChanged;
+
+    void selectedRowsChanged(int lastRowSelected) override {
+        if (onSelectionChanged) onSelectionChanged();
+    }
 
     bool isRowSelected(int row) {
         return funcListBox.isRowSelected(row);
@@ -71,6 +75,17 @@ public:
             }
         }
         return selected;
+    }
+
+    void setSelected(const juce::StringArray& selected) {
+        juce::SparseSet<int> rows;
+
+        for (int row = 0; row < functionals.size(); ++row) {
+            if (selected.contains(functionals[row])) {
+                rows.addRange(juce::Range<int>(row, row + 1));
+            }
+        }
+        funcListBox.setSelectedRows(rows, juce::dontSendNotification);
     }
 
 private:

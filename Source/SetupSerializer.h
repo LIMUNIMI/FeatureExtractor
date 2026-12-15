@@ -2,7 +2,7 @@
 #include <JuceHeader.h>
 #include "Setup.h"
 
-constexpr const char* SETUP_FILE_EXTENSION = ".xml";
+const juce::String SETUP_FILE_EXTENSION = ".xml";
 
 struct LoadedSetup {
 	Setup setup;
@@ -12,3 +12,6 @@ struct LoadedSetup {
 
 juce::ValueTree setupToValueTree(const Setup& setup);
 LoadedSetup setupFromValueTree(const juce::ValueTree& vt);
+
+bool saveSetup(const Setup& setup, const juce::File& file);
+LoadedSetup loadSetup(const juce::File& file);
