@@ -52,6 +52,7 @@ public:
             setFullScreen (true);
            #else
             setResizable (true, true);
+            getConstrainer()->setMinimumSize(700, 600);
             centreWithSize (getWidth(), getHeight());
            #endif
 

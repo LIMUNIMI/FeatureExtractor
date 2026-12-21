@@ -419,21 +419,25 @@ void MainComponent::resized() {
 
     area.removeFromTop(10);
 
-    auto leftArea = area.removeFromLeft(area.getWidth() * 0.33f);
-    inputPanel.setBounds(leftArea);
+    const int inputWidth = (int)(area.getWidth() * 0.33f);
+
+    auto inputArea = area.removeFromLeft(area.getWidth() * 0.33f);
+    inputPanel.setBounds(inputArea);
 
     area.removeFromLeft(10);
 
-    auto bottomArea = area.removeFromBottom(area.getHeight() * 0.40f);
+    const int bottomPanelHeight = 280;
+    auto rightArea = area;
+
+    auto bottomArea = rightArea.removeFromBottom(bottomPanelHeight);
     outputPanel.setBounds(bottomArea);
 
-    area.removeFromBottom(10);
+    rightArea.removeFromBottom(10);
 
-    auto analysisArea = area.removeFromLeft(area.getWidth() * 0.5f);
+    auto analysisArea = rightArea.removeFromLeft(rightArea.getWidth() * 0.5f);
     analysisPanel.setBounds(analysisArea);
-
-    area.removeFromLeft(10);
-    meteringPanel.setBounds(area);
+    rightArea.removeFromLeft(10);
+    meteringPanel.setBounds(rightArea);
 
     int tabOffset = 35;
     int padding = 15;
@@ -444,7 +448,8 @@ void MainComponent::resized() {
 
     auto analysisContent = analysisPanel.getBounds().reduced(padding);
     analysisContent.removeFromTop(tabOffset);
-    featList.setBounds(analysisContent.removeFromTop(analysisContent.getHeight() * 0.5f - 10));
+
+    featList.setBounds(analysisContent.removeFromTop((int)(analysisContent.getHeight() - 20) * 0.5f));
     analysisContent.removeFromTop(20);
     funcList.setBounds(analysisContent);
 
@@ -455,14 +460,12 @@ void MainComponent::resized() {
     auto outputContent = outputPanel.getBounds().reduced(padding);
     outputContent.removeFromTop(tabOffset);
 
-    auto csvWidth = outputContent.getWidth() * 0.28f;
+    auto csvWidth = (int)(outputContent.getWidth() * 0.28f);
 
-    auto megaTitlesArea = outputContent.removeFromTop(25);
+    auto megaTitlesArea = outputContent.removeFromTop(22);
     batchOutputLabel.setBounds(megaTitlesArea.removeFromLeft(csvWidth));
     megaTitlesArea.removeFromLeft(30);
     liveOutputLabel.setBounds(megaTitlesArea);
-
-    outputContent.removeFromTop(5);
 
     auto csvCol = outputContent.removeFromLeft(csvWidth).reduced(5, 0);
     auto separatorArea = outputContent.removeFromLeft(30);
@@ -501,30 +504,46 @@ void MainComponent::resized() {
     csvNameLabel.setBounds(csvCol.removeFromTop(20));
     oscPortLabel.setBounds(oscCol.removeFromTop(20));
 
-    csvNameEditor.setBounds(csvCol.removeFromTop(26));
-    oscPortEditor.setBounds(oscCol.removeFromTop(26));
+    auto csvNameArea = csvCol.removeFromTop(26);
+    auto oscPortArea = oscCol.removeFromTop(26);
 
-    // new
+    csvNameEditor.setBounds(csvNameArea);
+    oscPortEditor.setBounds(oscPortArea);
 
-    csvCol.removeFromTop(10);
+    auto exportSettingsArea = outputPanel.getBounds().reduced(padding);
+    exportSettingsArea.removeFromTop(tabOffset + 30);
 
-    auto exportArea = csvCol.removeFromTop(26);
-    exportLabel.setBounds(exportArea.removeFromLeft(50));
-    exportModeList.setBounds(exportArea);
+    exportLabel.setBounds(exportSettingsArea.removeFromLeft(50));
+    exportModeList.setBounds(exportSettingsArea);
+    exportSettingsArea.setX(csvNameEditor.getX());
+    exportSettingsArea.setWidth(outputPanel.getRight() - padding - csvNameEditor.getX());
+    exportSettingsArea.removeFromTop(138);
 
-    csvCol.removeFromTop(6);
+    const int columnWidth = (exportSettingsArea.getWidth() - 45) / 4;
 
-    auto fmtLabels = csvCol.removeFromTop(18);
-    auto fmtBoxes = csvCol.removeFromTop(26);
-    const int fmtW = fmtBoxes.getWidth() / 3;
-    sepLabel.setBounds(fmtLabels.removeFromLeft(fmtW));
-    decSepLabel.setBounds(fmtLabels.removeFromLeft(fmtW));
-    precisionLabel.setBounds(fmtLabels);
-    sepEditor.setBounds(fmtBoxes.removeFromLeft(fmtW).reduced(1, 0));
-    decSepEditor.setBounds(fmtBoxes.removeFromLeft(fmtW).reduced(1, 0));
-    precisionList.setBounds(fmtBoxes.reduced(1, 0));
+    auto exportModeArea = exportSettingsArea.removeFromLeft(columnWidth);
+    exportSettingsArea.removeFromLeft(15);
 
-    rateCol.removeFromTop(0);
+    auto csvSeparatorArea = exportSettingsArea.removeFromLeft(columnWidth);
+    exportSettingsArea.removeFromLeft(15);
+
+    auto decSepArea = exportSettingsArea.removeFromLeft(columnWidth);
+    exportSettingsArea.removeFromLeft(15);
+
+    auto precisionArea = exportSettingsArea;
+
+    exportLabel.setBounds(exportModeArea.removeFromTop(18));
+    exportModeList.setBounds(exportModeArea.removeFromTop(26));
+
+    sepLabel.setBounds(csvSeparatorArea.removeFromTop(18));
+    sepEditor.setBounds(csvSeparatorArea.removeFromTop(26));
+
+    decSepLabel.setBounds(decSepArea.removeFromTop(18));
+    decSepEditor.setBounds(decSepArea.removeFromTop(26));
+
+    precisionLabel.setBounds(precisionArea.removeFromTop(18));
+    precisionList.setBounds(precisionArea.removeFromTop(26));
+
     rateSlider.setBounds(rateCol.removeFromTop(70).withSizeKeepingCentre(70, 70));
 }
 
