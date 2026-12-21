@@ -121,6 +121,10 @@ MainComponent::MainComponent() {
         }
     };
 
+    featList.onParametersRequested = [this](const juce::String& name, juce::Rectangle<int> area) {
+        showParameters(name, area);
+    };
+
     addAndMakeVisible(extractor.getAudioPlayer());
 
     addAndMakeVisible(&batchOutputLabel);
@@ -754,3 +758,40 @@ void MainComponent::saveSetupAs(std::function<void()> then) {
             if (then) then();
         });
 }
+
+void MainComponent::showParameters(const juce::String& featureName, juce::Rectangle<int> area) {
+    const auto featureSettings = settingsByFeature.find(featureName);
+    if (featureSettings == settingsByFeature.end()) return;
+
+    juce::Component::SafePointer<MainComponent> window(this);
+
+    auto readParameter = [window, featureName](const juce::String& paramId) {
+
+        if (window != nullptr) {
+            return window->getParameter(featureName, paramId);
+        }
+
+        return 0.0;
+    };
+
+    auto writeParameter = [window, featureName](const juce::String& paramId, double newValue) {
+        if (window != nullptr) {
+            window->setParameter(featureName, paramId, newValue);
+        }
+    };
+
+    auto panel = std::make_unique<ParametersPanel>(featureName, featureSettings->second->parameters(), readParameter, writeParameter);
+    panel->setSize(460, panel->getRowsHeight());
+    juce::CallOutBox::launchAsynchronously(std::move(panel), area, nullptr);
+}
+
+
+void MainComponent::setParameter(const juce::String& featureName, const juce::String& paramId, double newValue) {
+    settingsByFeature.at(featureName)->set(paramId, newValue);
+    updateSetupLabel();
+}
+
+double MainComponent::getParameter(const juce::String& featureName, const juce::String& paramId) const {
+    return settingsByFeature.at(featureName)->get(paramId);
+}
+

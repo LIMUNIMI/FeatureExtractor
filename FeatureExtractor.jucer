@@ -10,6 +10,7 @@
       <FILE id="ALxyvv" name="pause.svg" compile="0" resource="1" file="Resources/pause.svg"/>
       <FILE id="qJo9wP" name="play.svg" compile="0" resource="1" file="Resources/play.svg"/>
       <FILE id="VhuKSC" name="settings.svg" compile="0" resource="1" file="Resources/settings.svg"/>
+      <FILE id="wGuSGU" name="wrench.svg" compile="0" resource="1" file="Resources/wrench.svg"/>
     </GROUP>
     <GROUP id="{F7028EB2-3483-D4DB-947F-AFB218135CAC}" name="Source">
       <GROUP id="{C91DE991-4571-954E-07FE-BBC78D99D4D9}" name="FeatureHandling">
@@ -18,6 +19,9 @@
         <FILE id="PoLXct" name="FeatureMapper.h" compile="0" resource="0" file="Source/FeatureMapper.h"/>
       </GROUP>
       <GROUP id="{D7192CD4-C2E0-6962-5DAC-44304037381F}" name="GUI">
+        <FILE id="ez4lmR" name="AudioPlayer.h" compile="0" resource="0" file="Source/AudioPlayer.h"/>
+        <FILE id="qYxDFj" name="AudioPlayer.cpp" compile="1" resource="0" file="Source/AudioPlayer.cpp"/>
+        <FILE id="zDs0uL" name="ParamPanel.h" compile="0" resource="0" file="Source/ParamPanel.h"/>
         <FILE id="TbFnql" name="MyTheme.h" compile="0" resource="0" file="Source/MyTheme.h"/>
         <FILE id="fzQXPB" name="FeatureList.h" compile="0" resource="0" file="Source/FeatureList.h"/>
         <FILE id="MMXd7o" name="FunctionalList.h" compile="0" resource="0"
@@ -83,8 +87,6 @@
         <FILE id="waWhMW" name="Spectrogram.cpp" compile="1" resource="0" file="Source/Spectrogram.cpp"/>
       </GROUP>
       <FILE id="R8SuvJ" name="Main.cpp" compile="1" resource="0" file="Source/Main.cpp"/>
-      <FILE id="qYxDFj" name="AudioPlayer.cpp" compile="1" resource="0" file="Source/AudioPlayer.cpp"/>
-      <FILE id="ez4lmR" name="AudioPlayer.h" compile="0" resource="0" file="Source/AudioPlayer.h"/>
     </GROUP>
   </MAINGROUP>
   <MODULES>

@@ -7,6 +7,7 @@
 #include "Setup.h"
 #include "CsvFormat.h"
 #include "SetupFile.h"
+#include "ParamPanel.h"
 
 
 class MainComponent  : public AudioAppComponent {
@@ -51,7 +52,6 @@ private:
     Label csvSelectFolderLabel;
     Label csvNameLabel;
     CsvOptions csvOptions;
-
 
     //sample rate
     Slider rateSlider;
@@ -99,6 +99,12 @@ private:
     void openSetupDialog();
     void saveSetup(std::function<void()> then = nullptr);
     void saveSetupAs(std::function<void()> then = nullptr);
+
+    // Parameters Panel
+    juce::TooltipWindow tooltipWindow{ this, 400 };
+    void showParameters(const juce::String& featureName, juce::Rectangle<int> area);
+    void setParameter(const juce::String& featureName, const juce::String& paramId, double newValue);
+    double getParameter(const juce::String& featureName, const juce::String& paramId) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };

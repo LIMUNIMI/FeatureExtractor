@@ -18,6 +18,10 @@ public:
 	juce::ValueTree toValueTree() const;
 	void fromValueTree(const juce::ValueTree& tree);
 
+	double get(const juce::String& id) const;
+	bool set(const juce::String& id, double value);
+	const std::vector<ParameterDescriptor>& parameters() const;
+
 private:
 	void initialiseParameters() const;
 	int getIndex(const juce::String& name) const;

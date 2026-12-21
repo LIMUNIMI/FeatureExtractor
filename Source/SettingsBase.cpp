@@ -121,3 +121,33 @@ void SettingsBase::setDefaultValues()
 	}
 }
 
+double SettingsBase::get(const juce::String& id) const {
+
+	const int index = getIndex(id);
+
+	if (index >= 0) {
+		return values[index];
+	}
+
+	return 0.0;
+
+}
+
+bool SettingsBase::set(const juce::String& id, double value)
+{
+	const int index = getIndex(id);
+
+	if (index < 0) {
+		return false;
+	}
+
+	values[index] = value;
+	return true;
+}
+
+
+const std::vector<ParameterDescriptor>& SettingsBase::parameters() const
+{
+	initialiseParameters();
+	return descriptors;
+}

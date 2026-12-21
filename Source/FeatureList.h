@@ -44,7 +44,6 @@ public:
 
             g.setColour(juce::Colours::white);
             g.setFont(juce::Font("Sans-Serif", 18.0f, juce::Font::plain));
-            g.drawText(juce::CharPointer_UTF8("\xe2\x9c\x93"), -10, 0, width, height, juce::Justification::centredRight, false);
         }
 
         g.setColour(juce::Colours::white);
@@ -86,6 +85,93 @@ public:
             }
         }
         featListBox.setSelectedRows(rows, juce::dontSendNotification);
+    }
+
+    std::function<void(const juce::String& featureName, juce::Rectangle<int> screenArea)> onParametersRequested;
+
+    class RowClickHandler : public juce::Component, public juce::TooltipClient {
+    public:
+        RowClickHandler(FeatList& list) : owner(list) {
+            settingsIcon = juce::Drawable::createFromImageData(BinaryData::wrench_svg, BinaryData::wrench_svgSize);
+        }
+
+        int row = -1;
+
+        void paint(juce::Graphics& g) override {
+            const auto area = getSettingsArea();
+            const auto iconBounds = area.toFloat().reduced(7.0f, 5.0f);
+
+            if (hovering && isEnabled()) {
+                g.setColour(juce::Colours::white.withAlpha(0.15f));
+                g.fillRoundedRectangle(area.reduced(2, 4).toFloat(), 4.0f);
+            }
+
+            const float alpha = !isEnabled() ? 0.2f : (hovering ? 1.0f : 0.55f);
+            settingsIcon->drawWithin(g, iconBounds, juce::RectanglePlacement::centred, alpha);
+        }
+
+        void mouseMove(const juce::MouseEvent& e) override { setHover(getSettingsArea().contains(e.getPosition())); }
+        void mouseExit(const juce::MouseEvent&) override { setHover(false); }
+        void enablementChanged() override { repaint(); }
+
+        void mouseDown(const juce::MouseEvent& e) override {
+            if (!isEnabled()) return;    
+
+            if (getSettingsArea().contains(e.getPosition())) {
+                owner.requestParameters(row);                  
+            }
+
+            else {
+                owner.toggleRow(row, e.mods);
+            }
+            
+        }
+
+        juce::String getTooltip() override { return juce::String(); }
+
+    private:
+        juce::Rectangle<int> getSettingsArea() const { return { getWidth() - 28, 0, 28, getHeight() }; }
+
+        void setHover(bool over) {
+            if (over == hovering) return;
+
+            hovering = over;
+            setMouseCursor(over ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+            repaint();
+        }
+
+        FeatList& owner;
+        bool hovering = false;
+
+        std::unique_ptr<juce::Drawable> settingsIcon;
+
+    };
+
+    juce::Component* refreshComponentForRow(int rowNumber, bool, juce::Component* existing) override {
+        if (rowNumber < 0 || rowNumber >= features.size()) {
+            delete existing;
+            return nullptr;
+        }
+
+        auto* handler = dynamic_cast<RowClickHandler*>(existing);
+        if (handler == nullptr) {
+            delete existing;
+            handler = new RowClickHandler(*this);
+        }
+
+        handler->row = rowNumber;
+        return handler;
+    }
+
+    void toggleRow(int row, const juce::ModifierKeys& mods) {
+        featListBox.selectRowsBasedOnModifierKeys(row, mods, false);    
+    }
+
+    void requestParameters(int row) {
+        if (row < 0 || row >= features.size() || !onParametersRequested) return;
+
+        const auto rowArea = featListBox.getRowPosition(row, true);
+        onParametersRequested(features[row], featListBox.localAreaToGlobal(rowArea));
     }
 
 private:
